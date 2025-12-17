@@ -1,0 +1,473 @@
+
+<!doctype html>
+
+<html>
+<head>
+  <meta name="viewport" content="width=device-width, minimum-scale=1.0, initial-scale=1.0, user-scalable=yes">
+  <meta name="theme-color" content="#4F7DC9">
+  <meta charset="UTF-8">
+  <title>Build a Custom KYC Copilot Using Gemini</title>
+  <link rel="stylesheet" href="//fonts.googleapis.com/css?family=Source+Code+Pro:400|Roboto:400,300,400italic,500,700|Roboto+Mono">
+  <link rel="stylesheet" href="//fonts.googleapis.com/icon?family=Material+Icons">
+  <link rel="stylesheet" href="https://storage.googleapis.com/claat-public/codelab-elements.css">
+  <style>
+    .success {
+      color: #1e8e3e;
+    }
+    .error {
+      color: red;
+    }
+  </style>
+</head>
+<body>
+  <google-codelab-analytics gaid="UA-49880327-14" ga4id=""></google-codelab-analytics>
+  <google-codelab codelab-gaid=""
+                  codelab-ga4id=""
+                  id="ai-ticket-summarizer-cloud-run"
+                  title="Build a Custom KYC Copilot Using Gemini"
+                  environment="web"
+                  feedback-link="">
+    
+      <google-codelab-step label="Introduction" duration="0">
+        <p class="image-container"><img style="width: 227.43px" src="img/87ecaf6a93b3f651.png"><img style="width: 443.02px" src="img/bd3ef2cfbd1f90ba.png"></p>
+<p><strong>Last Updated:</strong> 2025-09-30</p>
+<h2 is-upgraded><strong>Why This?</strong></h2>
+<p>What makes this project powerful is the combination of Python, Cloud Run, and Gemini. Together, they enable you to build intelligent, serverless applications that automatically process data and generate insights.</p>
+<h4 is-upgraded><strong>Gemini</strong></h4>
+<p>Gemini is Google&#39;s family of generative AI models, designed for text (and multimedia) understanding, reasoning, and creation. With Gemini, you can summarise content, classify text, extract meaning, and generate human-like responses. In this codelab, Gemini will analyse incoming documents and produce concise summaries, along with structured insights like risk scores and priority levels.</p>
+<h4 is-upgraded><strong>Cloud Run</strong></h4>
+<p>Cloud Run is a fully managed compute platform that runs your containers without you needing to manage servers. You package your app in a container, deploy it, and Cloud Run scales up as requests increase and down to zero when idle. This makes it ideal for event-driven or API-driven workloads, where flexibility and cost efficiency are critical.</p>
+<h4 is-upgraded><strong>Firestore</strong></h4>
+<p>Firestore is a highly scalable serverless document database that provides virtually unlimited scalability and industry-leading availability. We would store the results of our KYC copilot analysis in Firestore.</p>
+<aside class="warning"><p><strong>Note:</strong> This codelab uses Python; however, no prior Python experience is required, as all code snippets will be provided.</p>
+</aside>
+<h2 is-upgraded><strong>What you&#39;ll build</strong></h2>
+<p>In this codelab, you will build a <strong>KYC Copilot</strong> application. Your app will:</p>
+<ul>
+<li>Use <strong>Python</strong> to process incoming documents and connect with the Gemini API.</li>
+<li>Run on <strong>Cloud Run</strong> for automatic scaling and a fully managed runtime.</li>
+<li>Use <strong>Gemini</strong> to analyse documents, generate risk scores, sentiment tags, and priority levels.</li>
+</ul>
+<h2 class="checklist" is-upgraded><strong>What you&#39;ll learn</strong></h2>
+<ul class="checklist">
+<li>How to set up triggers from Google Cloud Storage to Cloud Functions </li>
+<li>How to containerise a Python app and deploy it on Cloud Run</li>
+<li>How to call the <strong>Gemini API</strong> from Python.</li>
+<li>How to build a simple but powerful workflow that uses AI to analyse documents.</li>
+</ul>
+<h2 is-upgraded><strong>What you&#39;ll need</strong></h2>
+<ul>
+<li>A Google Cloud project with <strong>Cloud Run</strong> and <strong>Gemini API</strong> enabled.</li>
+<li>Internet-enabled device (preferably a laptop/PC)</li>
+</ul>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Before You Begin" duration="3">
+        <h2 is-upgraded><strong>Create a project</strong></h2>
+<ol type="1" start="1">
+<li>In the <a href="https://console.cloud.google.com/" target="_blank">Google Cloud Console</a>, on the project selector page, select or create a Google Cloud <a href="https://cloud.google.com/resource-manager/docs/creating-managing-projects" target="_blank">project</a>.</li>
+<li>Make sure billing is enabled for your Cloud project. Learn how to <a href="https://cloud.google.com/billing/docs/how-to/verify-billing-enabled" target="_blank">check if billing is enabled on a project</a>.</li>
+<li>You&#39;ll use <a href="https://cloud.google.com/cloud-shell/" target="_blank">Cloud Shell</a>, a command-line environment running in Google Cloud that comes preloaded with all the CLI tools you&#39;ll need for this project.. Click Activate Cloud Shell at the top right of the Google Cloud console.</li>
+</ol>
+<p class="image-container"><img style="width: 380.00px" src="img/f6ae13e59b49bbc7.png"></p>
+<ol type="1" start="4">
+<li>Once connected to Cloud Shell, you check that you&#39;re already authenticated and that the project is set to your project ID using the following command:</li>
+</ol>
+<pre>gcloud auth list</pre>
+<ol type="1" start="5">
+<li>Run the following command in Cloud Shell to confirm that the gcloud command knows about your project.</li>
+</ol>
+<pre>gcloud config list project</pre>
+<ol type="1" start="6">
+<li>If your project is not set, use the following command to set it:</li>
+</ol>
+<pre>gcloud config set project &lt;YOUR_PROJECT_ID&gt;</pre>
+<h2 is-upgraded><strong>Get a Gemini API Key</strong></h2>
+<p>An API key is an encrypted string that you can use when calling Google Cloud APIs. You can create and manage all your Gemini API Keys from the<a href="http://aistudio.google.com" target="_blank"> Google AI Studio</a> API Keys page.</p>
+<ol type="1" start="1">
+<li>Go to the <a href="https://aistudio.google.com/api-keys" target="_blank">API Keys</a> section.</li>
+<li>Click the Create API Key button in the top-right.</li>
+<li>Name the API key &#34;KYC Copilot&#34; and select or import the Google Cloud project you used in the previous step.</li>
+<li>Create your API Key and store it securely.</li>
+</ol>
+<aside class="warning"><p><strong>Caution:</strong> Protect your API keys as you would your passwords. You should <strong>never</strong> check your API Key into a source repository, post it online, or share it. If your API Key is misused, it may be revoked or revoked permanently. </p>
+</aside>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Environment Setup" duration="5">
+        <p>Before we proceed, we have to prepare the environment for use. This involves the enabling of APIs, creating a storage bucket and Firestore database.</p>
+<h2 is-upgraded><strong>Enable GCP APIs</strong></h2>
+<h2 is-upgraded><a href="https://console.cloud.google.com/flows/enableapi?apiid=run.googleapis.com,cloudbuild.googleapis.com,firestore.googleapis.com,storage.googleapis.com&redirect=https://console.cloud.google.com" target="_blank"><paper-button class="colored" raised>Click this to Enable APIs</paper-button></a></h2>
+<p><strong>Optionally</strong>: Still in the Cloud Shell, run the following to enable the necessary Google Cloud services</p>
+<pre>gcloud services enable aiplatform.googleapis.com \
+  run.googleapis.com \
+  firestore.googleapis.com \
+  cloudbuild.googleapis.com \
+  storage.googleapis.com</pre>
+<h2 is-upgraded><strong>Create Google Cloud Storage Bucket</strong></h2>
+<p>Create a GCS Storage bucket. Replace <code>[PROJECT_ID]</code> with your project ID</p>
+<pre>gsutil mb gs://kyc-copilot-uploads-[PROJECT_ID]</pre>
+<h2 is-upgraded><strong>Initialize Firestore</strong></h2>
+<ol type="1" start="1">
+<li>Go to the <a href="https://console.cloud.google.com/firestore" target="_blank">Firestore console</a></li>
+<li> Click &#34;Create a Firestore Database&#34;</li>
+</ol>
+<p class="image-container"><img style="width: 441.82px" src="img/3faf71709ad71fa4.png"></p>
+<ol type="1" start="3">
+<li>On the create database page, do the following:</li>
+</ol>
+<ol type="1" start="1">
+<li>For Database ID, give it a name of your choice (e.g kyc-copilot)</li>
+<li>Ensure &#34;Firebase in Native mode&#34; is enabled</li>
+<li>For Location Type, select &#34;Region&#34; and in the region input, give it any region you want (e.g. us-central1)</li>
+<li>Click &#34;Create Databaase&#34;</li>
+</ol>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="The Core Logic: Cloud Function" duration="1">
+        <p>Now that you&#39;ve seen how the pieces fit together, it&#39;s time to build the backend service that powers your AI ticket summarizer. The backend will handle incoming requests, call the Gemini API through the <a href="https://cloud.google.com/vertex-ai/generative-ai/docs/sdks/overview" target="_blank">GenAI SDK</a>, and return the results in a clean, structured format..</p>
+<h4 is-upgraded><strong>GenAI SDK</strong></h4>
+<p>The Generative AI SDK provides a simple interface for calling Gemini models. Instead of writing raw API requests, you&#39;ll use high-level methods to send prompts and retrieve responses. This reduces boilerplate, handles authentication, and ensures consistent integration across all platforms. Together, Flask and the GenAI SDK create a backend that is:</p>
+<p><strong>Modular</strong> – a REST API that other services or UIs can consume.</p>
+<p><strong>Reusable</strong> – once built, any client (web, mobile, Cloud Run service) can call it.</p>
+<p><strong>Extensible</strong> – you can easily add new endpoints or enrich outputs with more AI features.</p>
+<p>By the end of this section, you&#39;ll have a working backend that bridges your ticket data and Gemini, ready to be deployed on Cloud Run. Steps are described below.</p>
+<p>Back in the Cloud Shell Editor, create <code>app.py</code> and <code>requirements.txt</code> files. These files will be used for the backend implementation and managing dependencies, respectively. The resulting project structure should look like the following:</p>
+<p class="image-container"><img style="width: 542.00px" src="img/5bb4b27decfc9af1.png"></p>
+<p>In the requirements.txt file, list the required dependencies for this project</p>
+<h3 is-upgraded><a href="https://github.com/Emmanuerl/ai-ticket-summarizer/blob/main/requirements.txt" target="_blank">requirements.txt</a></h3>
+<p>Flask~=3.1.2</p>
+<p>google-genai~=1.39.1</p>
+<p>Open the Cloud editor <strong>Terminal</strong>. This is similar to Cloud Shell, but it is integrated within the Cloud Editor. This way, we do not have to switch between Cloud Shell and Cloud Editor to switch commands. Click the Terminal button at the top left menu and then select <strong>New Terminal</strong></p>
+<h2 is-upgraded><img style="width: 624.00px" src="img/8642ec5de8a1f5f0.png"></h2>
+<p>In the newly opened Terminal, run the following commands. At this point, we will integrate the Gemini API Key we created earlier on</p>
+<h3 is-upgraded><strong>setup.sh</strong></h3>
+<pre># Ensure your project is correctly set
+gcloud config set project &lt;YOUR_PROJECT_ID&gt;
+
+# Add your Gemini Key as an env variable
+export GEMINI_API_KEY=&lt;YOUR_GEMINI_API_KEY&gt;</pre>
+<p>Install the backend dependencies as declared in the <code>requirements.txt</code> file.</p>
+<pre>pip install -r requirements.txt</pre>
+<ol type="1" start="1">
+<li>First import and initialise the necessary dependencies with appropriate validation where necessary.</li>
+</ol>
+<h3 is-upgraded><a href="https://github.com/Emmanuerl/ai-ticket-summarizer/blob/main/app.py" target="_blank">app.py</a></h3>
+<pre>import os
+from flask import Flask, request
+from google import genai
+
+app = Flask(__name__,static_folder=&#34;static&#34;,static_url_path=&#34;&#34;,template_folder=&#34;static&#34;)
+
+if not os.getenv(&#34;GEMINI_API_KEY&#34;):
+    print(&#34;GEMINI_API_KEY env is required&#34;)
+    exit()
+
+gemini = genai.Client(api_key=os.getenv(&#34;GEMINI_API_KEY&#34;))</pre>
+<p>The above snippet creates a new Flask instance; the (<code>static_folder="static"</code>) is used to tell Flask to serve static files (HTML, CSS, Images, etc.) from the static folder (which you should already have by now). The Gen-AI client is also initialised with a minimal validation to ensure the <code>GEMINI_API_KEY</code> is provided before initialising the client.</p>
+<ol type="1" start="2">
+<li>Next, we declare our routes: one for serving the index.html page, and the other for generating summaries. Update app.py to the following</li>
+</ol>
+<h3 is-upgraded><a href="https://github.com/Emmanuerl/ai-ticket-summarizer/blob/main/app.py" target="_blank">app.py</a></h3>
+<pre>import os
+from flask import Flask, request
+from flask.templating import render_template
+from typing import Any, Dict
+from google import genai
+import re
+import json
+
+app = Flask(__name__,static_folder=&#34;static&#34;,static_url_path=&#34;&#34;,template_folder=&#34;static&#34;)
+
+if not os.getenv(&#34;GEMINI_API_KEY&#34;):
+    print(&#34;GEMINI_API_KEY env is required&#34;)
+    exit()
+
+client = genai.Client(api_key=os.getenv(&#34;GEMINI_API_KEY&#34;))
+
+@app.get(&#34;/&#34;)
+def index_page(): return render_template(&#39;index.html&#39;)
+
+@app.post(&#34;/api/summarize&#34;)
+def summarize():
+    &#34;&#34;&#34;
+    Summarizes a ticket
+    &#34;&#34;&#34;
+    data: Any = request.json
+
+    summary = get_summary(data.get(&#34;content&#34;),data.get(&#34;summary_type&#34;),data.get(&#34;priority&#34;))
+    return summary</pre>
+<p>At this point, we have now declared all routes. In the summarise handler, we make use of the <a href="https://tedboy.github.io/flask/generated/generated/flask.Request.html" target="_blank">Flask request instance</a> to access the JSON content sent in the request body. The final part of this backend involves the AI summary functionality.</p>
+<ol type="1" start="3">
+<li>To summarise content using a model, an appropriate prompt must be provided to the model, specifying instructions for every input and output format. Here&#39;s a sufficient prompt that works for our use case</li>
+</ol>
+<h3 is-upgraded><a href="https://github.com/Emmanuerl/ai-ticket-summarizer/blob/4b638e9b01c08cff0dd42f92dc66231eb666e8ac/app.py#L30" target="_blank">app.py</a></h3>
+<pre>def get_summary(content:str, format: str, priority:str):
+    prompt = f&#39;&#39;&#39;
+    You are a support assistant tasked with summarizing tickets.
+    Here is the ticket content:
+    {content}
+
+    The summary input should follow these rules:
+    - Format: {format} (options: brief, detailed, or bullet points).
+    - Priority: {priority} (options: urgent, high, medium, low, or auto detect).
+        - If &#34;auto detect,&#34; infer the priority based on urgency, impact, and customer sentiment.
+
+    Instructions:
+    1. Focus only on the key issue(s), relevant context, and any actions taken or requested.
+    2. Be concise, clear, and avoid unnecessary repetition.
+    3. If priority is auto-detected, state the detected priority.
+    4. Ensure the summary is ready for quick triage by support teams.
+    5. Determine an appropriate [SENTIMENT] from the following list (positive: [happy, excellent, good, pleased, satisfies], negative: [angry, frustrated, terrible, awful, disappointed])
+    6. Determine an appropriate one word [CATEGORY]
+
+    provide the summary as a raw JSON object. The structure of the JSON should be the following:
+    &#123;&#123;
+        &#34;summary&#34;: &#34;[SUMMARY]&#34;,
+        &#34;category&#34;:&#34;[CATEGORY]&#34;,
+        &#34;sentiment&#34;:&#34;[SENTIMENT]&#34;,
+        &#34;priority&#34;: &#34;[PRIORITY]&#34;
+    }}
+    &#39;&#39;&#39;
+    response = client.models.generate_content(
+        model=&#34;gemini-2.5-flash&#34;,
+        contents=prompt,
+    )
+    return extract_json(response.text)
+</pre>
+<aside class="special"><p><strong>TIP:</strong> The importance of best prompt practices can never be overstated when working with LLMs, especially. To get yourself up to speed, check out this <a href="https://cloud.google.com/discover/what-is-prompt-engineering?hl=en" target="_blank">introduction</a> to prompt engineering course as well as <a href="https://ai.google.dev/gemini-api/docs/prompting-strategies" target="_blank">this resource</a> on best prompt design strategies for AI engineers.</p>
+</aside>
+<p>By merging all snippets, we arrive at a fully implemented AI summarizer exposed via a REST API</p>
+<h3 is-upgraded><a href="https://github.com/Emmanuerl/ai-ticket-summarizer/blob/main/app.py" target="_blank">app.py</a></h3>
+<pre><code>import os
+from flask import Flask, request
+from flask.templating import render_template
+from typing import Any, Dict
+from google import genai
+import re
+import json
+
+app = Flask(__name__,static_folder=&#34;static&#34;,static_url_path=&#34;&#34;,template_folder=&#34;static&#34;)
+
+if not os.getenv(&#34;GEMINI_API_KEY&#34;):
+    print(&#34;GEMINI_API_KEY env is required&#34;)
+    exit()
+
+client = genai.Client(api_key=os.getenv(&#34;GEMINI_API_KEY&#34;))
+
+@app.get(&#34;/&#34;)
+def index_page(): return render_template(&#39;index.html&#39;)
+
+@app.post(&#34;/api/summarize&#34;)
+def summarize():
+    &#34;&#34;&#34;
+    Summarizes a ticket
+    &#34;&#34;&#34;
+    data: Any = request.json
+
+    summary = get_summary(data.get(&#34;content&#34;),data.get(&#34;summary_type&#34;),data.get(&#34;priority&#34;))
+    return summary
+
+def get_summary(content:str, format: str, priority:str):
+    prompt = f&#39;&#39;&#39;
+    You are a support assistant tasked with summarizing tickets.
+    Here is the ticket content:
+    {content}
+
+    The summary input should follow these rules:
+    - Format: {format} (options: brief, detailed, or bullet points).
+    - Priority: {priority} (options: urgent, high, medium, low, or auto detect).
+        - If &#34;auto detect,&#34; infer the priority based on urgency, impact, and customer sentiment.
+
+    Instructions:
+    1. Focus only on the key issue(s), relevant context, and any actions taken or requested.
+    2. Be concise, clear, and avoid unnecessary repetition.
+    3. If priority is auto-detected, state the detected priority.
+    4. Ensure the summary is ready for quick triage by support teams.
+    5. Determine an appropriate [SENTIMENT] from the following list (positive: [happy, excellent, good, pleased, satisfies], negative: [angry, frustrated, terrible, awful, disappointed])
+    6. Determine an appropriate one word [CATEGORY]
+
+    provide the summary as a raw JSON object. The structure of the JSON should be the following:
+    ```
+    &#123;&#123;
+        &#34;summary&#34;: &#34;[SUMMARY]&#34;,
+        &#34;category&#34;:&#34;[CATEGORY]&#34;,
+        &#34;sentiment&#34;:&#34;[SENTIMENT]&#34;,
+        &#34;priority&#34;: &#34;[PRIORITY]&#34;
+    }}
+    ```
+    &#39;&#39;&#39;
+    response = client.models.generate_content(
+        model=&#34;gemini-2.5-flash&#34;,
+        contents=prompt,
+    )
+    return extract_json(response.text)
+
+
+def extract_json(blob: str | None)-&gt;Dict:
+    if not blob: return {}
+    json_match = re.search(r&#34;```json\s*(.*?)\s*```&#34;, blob, re.DOTALL)
+    if json_match:
+        extracted_json_str = json_match.group(1)
+        return json.loads(extracted_json_str)
+    else:
+        print(&#34;No JSON found within ```json``` markers.&#34;)
+        return {}</code></pre>
+<p>In the next section, we shall test all that we have written.</p>
+<h2 is-upgraded><strong>End-to-end Testing</strong></h2>
+<p>To test all we&#39;ve done so far, we will use a Flask development server</p>
+<ol type="1" start="1">
+<li>In the same Cloud Editor Terminal, run the following command</li>
+</ol>
+<pre># Re-declare the Gemini API just in case
+export GEMINI_API_KEY=YOUR_GEMINI_API_KEY
+
+# Run the Flask development server
+flask run --host 0.0.0.0 -p 8080</pre>
+<p>If this goes successfully, you should see something like the following.</p>
+<p class="image-container"><img style="width: 624.00px" src="img/891518ee0d757be6.png"></p>
+<ol type="1" start="2">
+<li>Preview the application using the Web preview button at the top right, and then select <strong>&#39;Preview&#39; on port 8080</strong>. Notice we&#39;re also running the Flask dev server on port 8080 as well?</li>
+</ol>
+<p class="image-container"><img style="width: 624.00px" src="img/8ee7ef7745c6283.png"></p>
+<ol type="1" start="3">
+<li>If successful, the previously bootstrapped frontend should be shown again; this time, it&#39;s served using Flask&#39;s web server. This also implies the Ticket summarizer endpoint should work as expected. Provide a sample input such as the following:</li>
+</ol>
+<p><em>&#34;Customer complains that the mobile app crashes every time they try to upload a profile picture. They are using iOS 17. The issue persists after reinstalling the app. No workaround found.&#34;</em></p>
+<p class="image-container"><img style="width: 624.00px" src="img/c1324e56e5e58914.png"></p>
+<ol type="1" start="4">
+<li>Click the <strong>Summarize Ticket</strong> button and observe the output. It should look like the following.</li>
+</ol>
+<p class="image-container"><img style="width: 624.00px" src="img/2d304c7a3a447471.png"></p>
+<p>If you&#39;ve gotten to this point, congratulations! In the next Section, we&#39;ll deploy this application to Cloud Run.</p>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Deploy To Cloud Run" duration="5">
+        <p>Having successfully built and tested the app, let&#39;s see how we can deploy the application and make it publicly accessible. For this, we will use Cloud Run, a managed production-ready, easy-to-use service. Cloud Run allows you, the developer, to either provide the source code for your application or a Docker image. For this codelab (and most workflows), we will use the Docker image option. The process involves:</p>
+<ol type="1" start="1">
+<li>Building a Docker image</li>
+<li>Pushing the image to Artifact Registry</li>
+<li>Creating (or updating) a Cloud Run service with this new image</li>
+</ol>
+<p>To ensure a reliable deployment pipeline, we will utilise Cloud Build, a CI/CD platform provided by Google Cloud, which seamlessly integrates with all our existing work. Firstly, enable the necessary APIs.</p>
+<p><a href="https://console.cloud.google.com/flows/enableapi?apiid=run.googleapis.com,cloudbuild.googleapis.com,artifactregistry.googleapis.com&redirect=https://console.cloud.google.com" target="_blank"><paper-button class="colored" raised>Enable APIs</paper-button></a></p>
+<ol type="1" start="1">
+<li>Create a <code>Dockerfile</code> in the project root directory with the following.</li>
+</ol>
+<h3 is-upgraded><a href="https://github.com/Emmanuerl/ai-ticket-summarizer/blob/main/Dockerfile" target="_blank">Dockerfile</a></h3>
+<pre>FROM python:3.13-alpine
+
+# switch working directory
+WORKDIR /app
+
+# copy the requirements file into the image
+COPY ./requirements.txt .
+
+# install the dependencies and packages in the requirements file
+RUN pip install -r requirements.txt &amp;&amp; pip install gunicorn
+
+# copy every content from the local file to the image
+COPY . .
+
+CMD [&#34;gunicorn&#34;,&#34;-b&#34;,&#34;0.0.0.0:8080&#34;,&#34;app:app&#34;]</pre>
+<ol type="1" start="2">
+<li>Create a <code>cloudbuild.yaml</code> file in the project root directory. This will contain the build steps used by Cloud Build for deployments.</li>
+</ol>
+<h3 is-upgraded><a href="https://github.com/Emmanuerl/ai-ticket-summarizer/blob/main/cloudbuild.yaml" target="_blank">cloudbuild.yaml</a></h3>
+<pre>steps:
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - build
+      - -t
+      - us-central1-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/app:$BUILD_ID
+      - .
+
+  - name: gcr.io/cloud-builders/docker
+    args:
+      - push
+      - &#34;us-central1-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/app:$BUILD_ID&#34;
+
+  - name: gcr.io/google.com/cloudsdktool/cloud-sdk
+    entrypoint: gcloud
+    args:
+      - run
+      - deploy
+      - ticket-summarizer
+      - --image
+      - us-central1-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/app:$BUILD_ID
+      - --region
+      - us-central1
+      - --set-env-vars
+      - GEMINI_API_KEY=$_GEMINI_API_KEY
+
+images:
+  - us-central1-docker.pkg.dev/$PROJECT_ID/$_REPO_NAME/app:$BUILD_ID</pre>
+<ol type="1" start="3">
+<li>Using the Cloud Editor Terminal, create an Artifact Registry repository called <code>ticket-summarizer</code></li>
+</ol>
+<pre>gcloud artifacts repositories create ticket-summarizer --repository-format=docker --location=us-central1</pre>
+<ol type="1" start="4">
+<li>Finally, trigger a deployment by submitting a build. Replace the <strong><code>YOUR_GEMINI_API_KEY </code></strong><code>placeholder with your Gemini API Key.</code></li>
+</ol>
+<pre>gcloud builds submit \
+--substitutions &#34;_GEMINI_API_KEY=YOUR_GEMINI_API_KEY,_REPO_NAME=ticket-summarizer&#34;</pre>
+<h2 is-upgraded><strong>Verify Successful Deployment</strong></h2>
+<ol type="1" start="1">
+<li>Go to the <a href="https://console.cloud.google.com/run" target="_blank">Cloud Run console</a>. On the list of services, you should see the <strong>ticket-summarizer </strong>service. Open it</li>
+</ol>
+<p class="image-container"><img style="width: 624.00px" src="img/d5cac991f2f899f7.png"></p>
+<ol type="1" start="2">
+<li>Open the security tab</li>
+</ol>
+<p class="image-container"><img style="width: 624.00px" src="img/c7186ff58849b48f.png"></p>
+<ol type="1" start="3">
+<li>By default, Cloud Run services require authenticated access. Disable this so the service can be publicly accessible</li>
+</ol>
+<p class="image-container"><img style="width: 456.50px" src="img/1864ad028a2216d9.png"></p>
+<ol type="1" start="4">
+<li>Copy the URL of the Cloud Run Service and open it. You should have a fully functional and complete application, now managed by Cloud Run.</li>
+</ol>
+
+
+      </google-codelab-step>
+    
+      <google-codelab-step label="Congratulations" duration="0">
+        <p>Congratulations, you&#39;ve successfully built and deployed an AI-powered Ticket Summarizer 🎉 </p>
+<p>You created a smart backend using the Gen-AI SDK, containerised this application and deployed it to Cloud Run using Cloud Build..</p>
+<p>You now know the key steps required to build and deploy simple AI-powered apps!</p>
+<h2 is-upgraded><strong>What&#39;s next?</strong></h2>
+<p>Extend the app to:</p>
+<ul>
+<li>Handle image uploads</li>
+</ul>
+<h2 is-upgraded><strong>Further reading</strong></h2>
+<ul>
+<li><a href="https://www.cloudskillsboost.google/paths/236" target="_blank">Gemini for Google Cloud</a></li>
+</ul>
+<h2 is-upgraded><strong>Reference docs</strong></h2>
+<ul>
+<li><a href="https://cloud.google.com/build/docs" target="_blank">Google Cloud Build docs</a></li>
+<li><a href="https://cloud.google.com/run/docs" target="_blank">Google Cloud Run docs</a></li>
+</ul>
+
+
+      </google-codelab-step>
+    
+  </google-codelab>
+
+  <script src="https://storage.googleapis.com/claat-public/native-shim.js"></script>
+  <script src="https://storage.googleapis.com/claat-public/custom-elements.min.js"></script>
+  <script src="https://storage.googleapis.com/claat-public/prettify.js"></script>
+  <script src="https://storage.googleapis.com/claat-public/codelab-elements.js"></script>
+  <script src="//support.google.com/inapp/api.js"></script>
+
+</body>
+</html>
