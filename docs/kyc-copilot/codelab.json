@@ -1,0 +1,27 @@
+{
+  "environment": "web",
+  "format": "html",
+  "prefix": "https://storage.googleapis.com",
+  "mainga": "UA-49880327-14",
+  "updated": "2025-12-18T20:58:48Z",
+  "id": "kyc-copilot",
+  "duration": 33,
+  "title": "Build a Custom KYC Copilot Using Gemini",
+  "authors": "Chukwuemeka Chukwurah",
+  "summary": "In this codelab, you'll build an AI-powered KYC copilot using Gemini, Cloud Storage, Cloud Run and Firestore",
+  "source": "11GrhPy16PmfE6G9gu-D9HG7s7lEZWaq7YSCALU4EpOA",
+  "theme": "cloud",
+  "status": [
+    "published"
+  ],
+  "category": [
+    "cloud"
+  ],
+  "tags": [
+    "build-with-ai",
+    "cloud",
+    "devfest-kigali",
+    "web"
+  ],
+  "url": "kyc-copilot"
+}
